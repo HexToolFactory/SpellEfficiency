@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2
+- Fix: totems were read as heals because of "5 health" in their text (Magma Totem showed "Avg healing"). Now Magma Totem shows its damage and Healing Stream Totem its healing over the full duration.
+- Fix: a duration written before the amount ("for 20 sec that causes 35 damage every 2 seconds") now counts, so the total covers the whole duration instead of showing "per tick, duration unknown".
+
 ## 1.3.1
 - Fix: the tooltip lines sometimes did not show in combat. Values the client hides in combat are skipped, the spellbook rank list is only rebuilt out of combat, and the last good result per spell (prefilled for all spellbook spells) is used when a combat read fails.
 - New: `/se errors` lists recorded errors, `/se errors clear` clears them.

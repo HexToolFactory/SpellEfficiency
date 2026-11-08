@@ -38,7 +38,16 @@ end
 -- Classifies one "N damage" hit by the words that follow it, up to the next amount in the sentence.
 -- Returns total, isPeriodic, duration (seconds or nil), perTickOnly; nil total = ignore (self damage).
 -- Periodic totals are always the whole damage over the full duration.
-local function classify(amount, tail, fullText)
+-- "for 20 sec" / "for 1 min" in the words before the amount (totems: "... for 20 sec that causes 35 damage").
+local function headDuration(head)
+  if not head then return nil end
+  local d = head:match("for (%d+%.?%d*) sec")
+  if d then return num(d) end
+  d = head:match("for (%d+%.?%d*) min")
+  return d and num(d) * 60
+end
+
+local function classify(amount, tail, fullText, head)
   if tail:match("^%s*to %a*self") or tail:match("^%s*to you") or tail:match("^%s*to the caster") then
     return nil
   end
@@ -46,7 +55,8 @@ local function classify(amount, tail, fullText)
   local iv = tail:match("every (%d+%.?%d*) sec")
   if not iv and (tail:match("every second") or tail:match("each second") or tail:match("per second")) then iv = "1" end
   if iv then
-    local dur = tail:match("for (%d+%.?%d*) sec") or tail:match("over (%d+%.?%d*) sec") or findDuration(fullText)
+    local dur = tail:match("for (%d+%.?%d*) sec") or tail:match("over (%d+%.?%d*) sec") or headDuration(head)
+      or findDuration(fullText)
     if dur then return amount * num(dur) / num(iv), true, num(dur) end
     return amount, true, nil, true
   end
@@ -78,14 +88,17 @@ function ns.Parse(text)
     local sentence = rawSentence
     local lower = sentence:lower()
     if not lower:find("absorb") then
-      local isHeal = lower:find("heal") ~= nil
+      -- "heal", "heals", "healing" - but not "health" ("Summons a Magma Totem with 5 health").
+      local isHeal = lower:gsub("health", ""):find("heal") ~= nil
       local bucket = isHeal and result.heal or result.damage
       if isHeal and not sentence:find("%d damage") then
         -- "Heals a friendly target for 47 to 58 and another 98 over 21 sec." has no "damage" word:
         -- mark the amounts after "for" / "another" / "additional" so the loop below reads them.
         sentence = sentence:gsub("(%a+) (%d+%.?%d*)(%s*)(%a*)", function(word, n, sp, nextWord)
           local w = word:lower()
-          if (w == "for" or w == "another" or w == "additional") and not nextWord:match("^sec") then
+          local unit = nextWord:lower()
+          if (w == "for" or w == "another" or w == "additional") and not unit:match("^sec") and not unit:match("^min")
+            and not unit:match("^hour") and not unit:match("^health") then
             return word .. " " .. n .. " damage" .. sp .. nextWord
           end
         end)
@@ -97,7 +110,7 @@ function ns.Parse(text)
         local tail = sentence:sub(e + 1)
         local nextAmount = tail:find("%d+%.?%d* damage")
         if nextAmount then tail = tail:sub(1, nextAmount - 1) end
-        local total, periodic, dur, perTickOnly = classify(num(amount), tail, t)
+        local total, periodic, dur, perTickOnly = classify(num(amount), tail, t, sentence:sub(1, s - 1))
         if total then add(bucket, total, periodic, dur, perTickOnly) end
         pos = e + 1
       end
