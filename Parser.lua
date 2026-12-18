@@ -79,6 +79,9 @@ local function add(bucket, total, periodic, dur, perTickOnly)
   end
 end
 
+local DAMAGE_AMOUNT = "(%d+%.?%d*) damage"
+local HEALING_AMOUNT = "(%d+%.?%d*) healing"
+
 -- Returns { damage = bucket, heal = bucket }; bucket.found tells whether anything was parsed.
 function ns.Parse(text)
   local result = { damage = newBucket(), heal = newBucket() }
@@ -91,7 +94,8 @@ function ns.Parse(text)
       -- "heal", "heals", "healing" - but not "health" ("Summons a Magma Totem with 5 health").
       local isHeal = lower:gsub("health", ""):find("heal") ~= nil
       local bucket = isHeal and result.heal or result.damage
-      if isHeal and not sentence:find("%d damage") then
+      local amountPattern = DAMAGE_AMOUNT
+      if isHeal and not sentence:find(DAMAGE_AMOUNT) then
         -- "Heals a friendly target for 47 to 58 and another 98 over 21 sec." has no "damage" word:
         -- mark the amounts after "for" / "another" / "additional" so the loop below reads them.
         sentence = sentence:gsub("(%a+) (%d+%.?%d*)(%s*)(%a*)", function(word, n, sp, nextWord)
@@ -102,13 +106,16 @@ function ns.Parse(text)
             return word .. " " .. n .. " damage" .. sp .. nextWord
           end
         end)
+      elseif isHeal and sentence:find(HEALING_AMOUNT) then
+        -- Holy Shock offers "X damage to an enemy, or Y healing to an ally". Only Y belongs in the heal bucket.
+        amountPattern = HEALING_AMOUNT
       end
       local pos = 1
       while true do
-        local s, e, amount = sentence:find("(%d+%.?%d*) damage", pos)
+        local s, e, amount = sentence:find(amountPattern, pos)
         if not s then break end
         local tail = sentence:sub(e + 1)
-        local nextAmount = tail:find("%d+%.?%d* damage")
+        local nextAmount = tail:find(amountPattern)
         if nextAmount then tail = tail:sub(1, nextAmount - 1) end
         local total, periodic, dur, perTickOnly = classify(num(amount), tail, t, sentence:sub(1, s - 1))
         if total then add(bucket, total, periodic, dur, perTickOnly) end

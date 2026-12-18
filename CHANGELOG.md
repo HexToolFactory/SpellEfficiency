@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Fix: Holy Shock now uses its healing range for average healing, healing per mana, and comparisons with the previous rank.
+
 ## 1.3.2
 - Fix: totems were read as heals because of "5 health" in their text (Magma Totem showed "Avg healing"). Now Magma Totem shows its damage and Healing Stream Totem its healing over the full duration.
 - Fix: a duration written before the amount ("for 20 sec that causes 35 damage every 2 seconds") now counts, so the total covers the whole duration instead of showing "per tick, duration unknown".
